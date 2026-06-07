@@ -1,0 +1,40 @@
+{
+  "name": "AutoClima AC Diagnostic",
+  "short_name": "AutoClima",
+  "id": "autoclima-diag",
+  "description": "Profesjonell AC-diagnostikk for verksteder",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1a4fa0",
+  "theme_color": "#1a4fa0",
+  "orientation": "portrait-primary",
+  "lang": "no",
+  "icons": [
+    {
+      "src": "ac-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "ac-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "ac-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "ac-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"]
+}

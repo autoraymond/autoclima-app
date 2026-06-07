@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <!-- PWA: iOS -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AutoClima">
+  <!-- PWA: Android / general -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="application-name" content="AutoClima">
+  <meta name="theme-color" content="#1a4fa0">
+  <meta name="description" content="Profesjonell AC-diagnostikk for verksteder">
+  <title>AutoClima — AC Diagnostic Tool</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" sizes="192x192" href="ac-icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="ac-icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --blue: #1a4fa0; --blue-light: #2260c4; --red: #d42b2b;
+      --green: #00b87a; --warn: #e07020; --dark: #0d1520;
+      --panel: #f4f6fa; --panel2: #e8edf5; --border: #d0d8e8;
+      --text: #2c3a50; --muted: #6a7a90; --radius: 12px; --bg: #edf0f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Barlow', sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; min-height: -webkit-fill-available;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* HEADER */
+    header {
+      background: linear-gradient(135deg, #1a4fa0, #1e5ab8);
+      padding: 0 18px; display: flex; align-items: center;
+      justify-content: space-between; height: 60px;
+      padding-top: env(safe-area-inset-top);
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 3px 16px rgba(0,0,0,0.25);
+    }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon { width: 32px; height: 32px; display: flex; border-radius: 6px; overflow: hidden; }
+    .logo-icon .ice-half { width: 50%; height: 100%; background: #1a4fa0; display: flex; align-items: center; justify-content: center; border-right: 1px solid rgba(255,255,255,0.3); }
+    .logo-icon .heat-half { width: 50%; height: 100%; background: var(--red); display: flex; align-items: center; justify-content: center; }
+    .logo-wordmark { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.3rem; color: #fff; }
+    .logo-wordmark span { color: #ff6b6b; }
+    .lang-switcher { display: flex; background: rgba(255,255,255,0.15); border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.3); }
+    .lang-btn { padding: 6px 12px; border: none; background: transparent; color: rgba(255,255,255,0.7); font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 0.9rem; cursor: pointer; transition: all 0.15s; }
+    .lang-btn.active { background: rgba(255,255,255,0.9); color: #1a4fa0; }
+
+    /* BOTTOM TAB NAV */
+    .tab-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #fff; border-top: 1px solid var(--border);
+      display: flex; padding-bottom: env(safe-area-inset-bottom);
+      z-index: 100; box-shadow: 0 -2px 12px rgba(0,0,0,0.08);
+    }
+    .tab-btn {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 8px 4px 6px; border: none;
+      background: none; color: var(--muted); cursor: pointer;
+      font-family: 'Barlow Condensed', sans-serif; font-size: 0.68rem;
+      font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      transition: color 0.15s; gap: 3px;
+    }
+    .tab-btn .tab-icon { font-size: 1.3rem; }
+    .tab-btn.active { color: var(--blue); }
+    .tab-btn.active .tab-icon { transform: scale(1.1); }
+
+    /* MAIN */
+    main { max-width: 560px; margin: 0 auto; padding: 20px 16px 90px; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* CATEGORY HEADER */
+    .cat-header { display: flex; align-items: center; gap: 8px; margin: 20px 0 10px; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+    .cat-header:first-child { margin-top: 0; }
+    .cat-icon { font-size: 1.1rem; }
+    .cat-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--blue); }
+    .cat-count { margin-left: auto; font-family: 'Barlow Condensed', sans-serif; font-size: 0.7rem; color: var(--muted); background: var(--panel2); padding: 2px 8px; border-radius: 20px; }
+
+    /* SYMPTOM CARDS */
+    .symptom-grid { display: flex; flex-direction: column; gap: 8px; }
+    .symptom-card { display: flex; align-items: center; gap: 14px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 16px; cursor: pointer; transition: all 0.18s; text-align: left; width: 100%; }
+    .symptom-card:hover, .symptom-card:active { border-color: var(--blue); background: #f0f5ff; transform: translateX(3px); }
+    .s-icon { font-size: 1.4rem; width: 36px; text-align: center; flex-shrink: 0; }
+    .s-info { flex: 1; }
+    .s-name { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 1rem; color: #1a2a40; margin-bottom: 1px; }
+    .s-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
+    .s-arrow { color: var(--blue); font-size: 1rem; opacity: 0.6; }
+
+    /* STEP ILLUSTRATION */
+    .step-illustration { width: 100%; border-radius: 10px; margin-bottom: 14px; overflow: hidden; background: #f0f5ff; border: 1px solid var(--border); }
+    .step-illustration svg { width: 100%; height: auto; display: block; }
+
+    /* STEP CARD */
+    .step-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 12px; animation: fadeIn 0.25s ease; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+    .step-num { font-family: 'Barlow Condensed', sans-serif; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--blue); margin-bottom: 6px; }
+    .step-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 1.15rem; color: #1a2a40; margin-bottom: 8px; line-height: 1.3; }
+    .step-body { font-size: 0.87rem; color: var(--text); line-height: 1.65; white-space: pre-line; }
+    .tip-box { background: #e8f5ff; border: 1px solid #b0d8f0; border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 0.81rem; color: #1a5080; line-height: 1.5; }
+    .tip-box strong { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px; color: var(--blue); }
+    .warn-box { background: #fff4e8; border: 1px solid #f0c080; border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 0.81rem; color: #7a4010; line-height: 1.5; }
+    .warn-box strong { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px; color: var(--warn); }
+    .answer-row { display: flex; gap: 10px; margin-top: 16px; }
+    .ans-btn { flex: 1; padding: 11px; border-radius: 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 1rem; letter-spacing: 0.06em; cursor: pointer; border: 2px solid var(--border); background: var(--panel); color: var(--text); transition: all 0.18s; }
+    .ans-btn.yes { border-color: var(--green); color: var(--green); }
+    .ans-btn.yes:hover { background: #e8fff4; }
+    .ans-btn.no { border-color: var(--red); color: var(--red); }
+    .ans-btn.no:hover { background: #fff0f0; }
+
+    /* SOLUTION */
+    .solution-banner { background: linear-gradient(135deg, #e8fff4, #e8f5ff); border: 2px solid var(--green); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 18px; animation: fadeIn 0.3s ease; }
+    .sol-label { font-family: 'Barlow Condensed', sans-serif; font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--green); margin-bottom: 5px; font-weight: 700; }
+    .solution-banner h2 { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.45rem; color: #1a2a40; line-height: 1.2; margin-bottom: 10px; }
+    .solution-banner p { font-size: 0.87rem; color: var(--text); line-height: 1.65; white-space: pre-line; }
+    .parts-title { font-family: 'Barlow Condensed', sans-serif; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+    .part-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; }
+    .part-icon { font-size: 1.2rem; }
+    .part-info { flex: 1; }
+    .part-name { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 0.98rem; color: #1a2a40; margin-bottom: 1px; }
+    .part-sub { font-size: 0.75rem; color: var(--muted); }
+    .buy-btn { display: block; width: 100%; background: linear-gradient(135deg, var(--blue), var(--blue-light)); color: #fff; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.1rem; letter-spacing: 0.1em; text-transform: uppercase; border: none; border-radius: var(--radius); padding: 17px; cursor: pointer; transition: all 0.2s; text-align: center; margin-top: 10px; text-decoration: none; }
+    .buy-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(26,79,160,0.35); }
+    .buy-sub { text-align: center; font-size: 0.73rem; color: var(--muted); margin-top: 8px; }
+
+    /* NAV ROW */
+    .nav-row { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+    .back-btn { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-size: 0.85rem; letter-spacing: 0.06em; padding: 7px 14px; cursor: pointer; transition: all 0.18s; }
+    .back-btn:hover { color: var(--blue); border-color: var(--blue); }
+    .breadcrumb { font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .restart-btn { margin-top: 18px; display: block; width: 100%; background: none; border: 1px solid var(--border); border-radius: var(--radius); color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-size: 0.88rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 13px; cursor: pointer; transition: all 0.18s; }
+    .restart-btn:hover { color: var(--text); border-color: var(--text); }
+
+    /* TOOLS TAB */
+    .tool-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.05); margin-bottom: 12px; }
+    .tool-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; transition: background 0.15s; }
+    .tool-header:hover { background: #f4f8ff; }
+    .tool-icon { font-size: 1.3rem; }
+    .tool-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 1rem; color: #1a2a40; flex: 1; }
+    .tool-sub { font-size: 0.75rem; color: var(--muted); margin-top: 1px; }
+    .tool-chevron { color: var(--blue); font-size: 0.9rem; transition: transform 0.2s; }
+    .tool-card.open .tool-chevron { transform: rotate(90deg); }
+    .tool-body { display: none; padding: 0 16px 16px; border-top: 1px solid var(--border); }
+    .tool-card.open .tool-body { display: block; padding-top: 14px; }
+
+    /* PRESSURE TOOL */
+    .pressure-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .p-input label { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .p-input input { width: 100%; background: var(--panel); border: 2px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: 'Barlow Condensed', sans-serif; font-size: 1.1rem; font-weight: 700; color: #1a2a40; outline: none; }
+    .p-input input:focus { border-color: var(--blue); }
+    .p-unit { font-size: 0.75rem; color: var(--muted); text-align: right; margin-top: 3px; }
+    .p-analyze-btn { width: 100%; background: var(--blue); color: #fff; border: none; border-radius: 8px; padding: 12px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 1rem; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background 0.18s; margin-bottom: 12px; }
+    .p-analyze-btn:hover { background: var(--blue-light); }
+    .p-result { display: none; }
+    .p-result.show { display: block; }
+    .p-diagnosis { background: #f0f8ff; border: 2px solid var(--blue); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+    .p-diag-label { font-family: 'Barlow Condensed', sans-serif; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; }
+    .p-diag-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.15rem; color: #1a2a40; margin-bottom: 6px; }
+    .p-diag-body { font-size: 0.83rem; color: var(--text); line-height: 1.6; }
+
+    /* REFRIGERANT TOOL */
+    .rf-select { width: 100%; background: var(--panel); border: 2px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: 'Barlow Condensed', sans-serif; font-size: 1rem; font-weight: 600; color: #1a2a40; outline: none; margin-bottom: 10px; cursor: pointer; }
+    .rf-result { background: #f4f8ff; border: 2px solid var(--blue); border-radius: 10px; padding: 14px 16px; display: none; }
+    .rf-result.show { display: block; }
+    .rf-type { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.4rem; color: var(--blue); margin-bottom: 4px; }
+    .rf-info { font-size: 0.83rem; color: var(--text); line-height: 1.6; white-space: pre-line; }
+
+    /* CHECKLIST */
+    .checklist { list-style: none; }
+    .checklist li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.87rem; color: var(--text); line-height: 1.5; }
+    .checklist li:last-child { border-bottom: none; }
+    .checklist li input[type="checkbox"] { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--blue); flex-shrink: 0; cursor: pointer; }
+    .checklist li.checked span { text-decoration: line-through; color: var(--muted); }
+    .cl-reset { margin-top: 10px; background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-size: 0.85rem; letter-spacing: 0.06em; padding: 8px 14px; cursor: pointer; }
+
+    /* SERVICE INTERVAL */
+    .si-row { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
+    .si-input { flex: 1; }
+    .si-input label { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .si-input input { width: 100%; background: var(--panel); border: 2px solid var(--border); border-radius: 8px; padding: 9px 12px; font-family: 'Barlow', sans-serif; font-size: 0.92rem; color: #1a2a40; outline: none; }
+    .si-input input:focus { border-color: var(--blue); }
+    .si-btn { background: var(--blue); color: #fff; border: none; border-radius: 8px; padding: 10px 16px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: background 0.18s; }
+    .si-btn:hover { background: var(--blue-light); }
+    .si-result { display: none; padding: 12px 14px; border-radius: 10px; font-size: 0.85rem; line-height: 1.5; margin-top: 4px; }
+    .si-result.show { display: block; }
+    .si-result.ok { background: #e8fff4; border: 1px solid #80d8a8; color: #0a5030; }
+    .si-result.due { background: #fff4e8; border: 1px solid #f0c080; color: #7a4010; }
+    .si-result.overdue { background: #fff0f0; border: 1px solid #e08080; color: #701010; }
+
+    /* INFO TAB */
+    .info-section { margin-bottom: 20px; }
+    .info-section h3 { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.1rem; color: var(--blue); letter-spacing: 0.04em; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); }
+    .info-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+    .info-table th { background: var(--blue); color: #fff; font-family: 'Barlow Condensed', sans-serif; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 10px 14px; text-align: left; }
+    .info-table td { padding: 10px 14px; font-size: 0.85rem; border-bottom: 1px solid var(--border); }
+    .info-table tr:last-child td { border-bottom: none; }
+    .info-table tr:nth-child(even) td { background: var(--panel); }
+    .val-ok { color: var(--green); font-weight: 600; }
+    .val-warn { color: var(--warn); font-weight: 600; }
+    .rule-card { background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: 0 var(--radius) var(--radius) 0; padding: 12px 14px; margin-bottom: 8px; font-size: 0.87rem; color: var(--text); line-height: 1.5; }
+    .rule-card strong { display: block; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 0.98rem; color: #1a2a40; margin-bottom: 3px; }
+    .rule-card.red { border-left-color: var(--red); }
+    .rule-card.green { border-left-color: var(--green); }
+
+    /* INSTALL BANNER */
+    #install-banner { background: linear-gradient(135deg, var(--blue), var(--blue-light)); color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 12px rgba(26,79,160,0.25); }
+    #install-banner .ib-icon { font-size: 1.6rem; flex-shrink: 0; }
+    #install-banner .ib-text { flex: 1; }
+    #install-banner .ib-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1rem; }
+    #install-banner .ib-sub { font-size: 0.78rem; opacity: 0.85; margin-top: 1px; }
+    #install-btn { background: #fff; color: var(--blue); border: none; border-radius: 8px; padding: 10px 18px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1rem; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+    #install-close { background: none; border: none; color: rgba(255,255,255,0.7); font-size: 1.2rem; cursor: pointer; padding: 4px; flex-shrink: 0; }
+
+    /* GATE MODAL */
+    #sub-gate { position: fixed; inset: 0; background: rgba(10,20,40,0.85); backdrop-filter: blur(8px); z-index: 9999; display: none; align-items: center; justify-content: center; padding: 20px; }
+    #sub-gate.show { display: flex; }
+    .gate-modal { background: #fff; border-radius: 20px; width: 100%; max-width: 420px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.4); animation: slideUp 0.3s ease; }
+    @keyframes slideUp { from { opacity:0; transform: translateY(30px); } to { opacity:1; transform: translateY(0); } }
+    .gate-top { background: linear-gradient(135deg, #1a4fa0, #2260c4); padding: 28px 24px 24px; text-align: center; position: relative; }
+    .gate-close { position: absolute; top: 14px; right: 16px; background: rgba(255,255,255,0.15); border: none; border-radius: 50%; width: 30px; height: 30px; color: #fff; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .gate-top-logo { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.6rem; color: #fff; margin-bottom: 6px; }
+    .gate-top-logo span { color: #ff8888; }
+    .gate-top-sub { font-size: 0.82rem; color: rgba(255,255,255,0.75); }
+    .gate-body { padding: 24px; }
+    #gate-signup-view { display: none; }
+    #gate-signup-view.show { display: block; }
+    #gate-login-view.hidden { display: none; }
+    .gate-label { font-family: 'Barlow Condensed', sans-serif; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 5px; margin-top: 14px; }
+    .gate-field { width: 100%; background: var(--panel); border: 2px solid var(--border); border-radius: 9px; padding: 11px 14px; font-family: 'Barlow', sans-serif; font-size: 0.95rem; color: var(--text); outline: none; transition: border-color 0.2s; }
+    .gate-field:focus { border-color: var(--blue); }
+    .gate-main-btn { width: 100%; background: linear-gradient(135deg, #1a4fa0, #2260c4); color: #fff; border: none; border-radius: 10px; padding: 14px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.06em; cursor: pointer; margin-top: 18px; transition: all 0.2s; }
+    .gate-error { color: var(--red); font-size: 0.8rem; margin-top: 8px; text-align: center; display: none; }
+    .gate-error.show { display: block; }
+    .gate-switch { text-align: center; margin-top: 14px; font-size: 0.82rem; color: var(--muted); }
+    .gate-switch a { color: var(--blue); font-weight: 600; cursor: pointer; text-decoration: none; }
+    .plans-row { display: flex; gap: 8px; margin: 16px 0; }
+    .plan-opt { flex: 1; border: 2px solid var(--border); border-radius: 12px; padding: 14px 8px; text-align: center; cursor: pointer; transition: all 0.18s; position: relative; }
+    .plan-opt.selected { border-color: var(--blue); background: #f0f5ff; }
+    .plan-opt .p-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--red); color: #fff; font-family: 'Barlow Condensed', sans-serif; font-size: 0.6rem; font-weight: 800; letter-spacing: 0.1em; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+    .plan-opt .p-name { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+    .plan-opt .p-price { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.5rem; color: var(--blue); line-height: 1; }
+    .plan-opt .p-per { font-size: 0.68rem; color: var(--muted); margin-bottom: 6px; }
+    .plan-opt .p-users { font-size: 0.72rem; color: var(--text); }
+    .gate-buy-btn { width: 100%; background: linear-gradient(135deg, #d42b2b, #e83a3a); color: #fff; border: none; border-radius: 10px; padding: 15px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.1rem; letter-spacing: 0.06em; cursor: pointer; margin-top: 4px; transition: all 0.2s; }
+    .gate-fine-print { text-align: center; font-size: 0.72rem; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+
+    /* iOS MODAL */
+    #ios-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+    #ios-modal.hidden { display: none; }
+    .ios-card { background: #fff; border-radius: 20px; padding: 24px 20px; width: 100%; max-width: 400px; box-shadow: 0 -4px 40px rgba(0,0,0,0.2); }
+    .ios-card h3 { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.3rem; color: var(--blue); margin-bottom: 16px; text-align: center; }
+    .ios-step { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; color: var(--text); line-height: 1.4; }
+    .ios-step:last-of-type { border-bottom: none; }
+    .ios-num { width: 32px; height: 32px; background: var(--blue); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1rem; flex-shrink: 0; }
+    .ios-emoji { font-size: 1.5rem; flex-shrink: 0; }
+    .ios-close-btn { margin-top: 16px; width: 100%; background: var(--blue); color: #fff; border: none; border-radius: 10px; padding: 13px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 1rem; cursor: pointer; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<!-- GATE MODAL -->
+<div id="sub-gate">
+  <div class="gate-modal">
+    <div class="gate-top">
+      <button class="gate-close" onclick="closeGate()">✕</button>
+      <div class="gate-top-logo">Auto<span>Clima</span></div>
+      <div class="gate-top-sub">Profesjonell AC-diagnostikk for verksteder</div>
+    </div>
+    <div class="gate-body">
+      <div id="gate-login-view">
+        <label class="gate-label">E-POST</label>
+        <input class="gate-field" type="email" id="login-email" placeholder="verksted@example.com" autocomplete="email">
+        <label class="gate-label">PASSORD</label>
+        <input class="gate-field" type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password">
+        <div class="gate-error" id="login-error">Feil e-post eller passord.</div>
+        <button class="gate-main-btn" onclick="attemptLogin()">Logg inn →</button>
+        <div class="gate-switch">Ikke abonnent? <a onclick="showSignup()">Se abonnementer</a></div>
+      </div>
+      <div id="gate-signup-view">
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1.1rem;color:#1a2a40;margin-bottom:4px;">Velg abonnement for verkstedet</div>
+        <div style="font-size:0.8rem;color:var(--muted);margin-bottom:14px;">Kunnskap ingen andre har. Kanseller når som helst.</div>
+        <div class="plans-row">
+          <div class="plan-opt" onclick="selectPlan(this,'solo')">
+            <div class="p-name">Solo</div><div class="p-price">€29</div><div class="p-per">/mnd</div><div class="p-users">1 bruker</div>
+          </div>
+          <div class="plan-opt selected" onclick="selectPlan(this,'team')">
+            <div class="p-badge">Mest populær</div>
+            <div class="p-name">Team</div><div class="p-price">€59</div><div class="p-per">/mnd</div><div class="p-users">Opptil 5</div>
+          </div>
+          <div class="plan-opt" onclick="selectPlan(this,'pro')">
+            <div class="p-name">Pro</div><div class="p-price">€99</div><div class="p-per">/mnd</div><div class="p-users">Ubegrenset</div>
+          </div>
+        </div>
+        <button class="gate-buy-btn" onclick="contactForAccess()">Få tilgang nå →</button>
+        <div class="gate-fine-print">Kontakt oss for aktivering · autoclima.no</div>
+        <div class="gate-switch" style="margin-top:12px;">Allerede abonnent? <a onclick="showLogin()">Logg inn</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- iOS INSTALL MODAL -->
+<div id="ios-modal" class="hidden">
+  <div class="ios-card">
+    <h3>Installer AutoClima-appen</h3>
+    <div class="ios-step"><span class="ios-num">1</span><span>Trykk på <strong>Del-knappen</strong> nederst i Safari</span><span class="ios-emoji">📤</span></div>
+    <div class="ios-step"><span class="ios-num">2</span><span>Scroll ned og velg <strong>"Legg til på hjemskjerm"</strong></span><span class="ios-emoji">➕</span></div>
+    <div class="ios-step"><span class="ios-num">3</span><span>Trykk <strong>"Legg til"</strong> øverst til høyre</span><span class="ios-emoji">✅</span></div>
+    <button class="ios-close-btn" onclick="document.getElementById('ios-modal').classList.add('hidden')">Lukk</button>
+  </div>
+</div>
+
+<!-- INSTALL BANNER -->
+<div id="install-banner" class="hidden">
+  <span class="ib-icon">❄️</span>
+  <div class="ib-text">
+    <div class="ib-title">Installer AutoClima-appen</div>
+    <div class="ib-sub">Rask tilgang direkte fra hjemskjermen</div>
+  </div>
+  <button id="install-btn" onclick="triggerInstall()">📲 Installer</button>
+  <button id="install-close" onclick="document.getElementById('install-banner').classList.add('hidden')">✕</button>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <div class="ice-half">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <line x1="7" y1="1" x2="7" y2="13" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="1" y1="7" x2="13" y2="7" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="3" y1="3" x2="11" y2="11" stroke="white" stroke-width="1.4" stroke-linecap="round"/>
+          <line x1="11" y1="3" x2="3" y2="11" stroke="white" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="heat-half">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M4 12 Q5.5 9 4 6 Q5.5 3 7 6 Q8.5 9 7 12" stroke="white" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+          <path d="M8 12 Q9.5 9 8 6 Q9.5 3 11 6 Q12.5 9 11 12" stroke="white" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        </svg>
+      </div>
+    </div>
+    <div class="logo-wordmark">Auto<span>Clima</span></div>
+  </div>
+  <div class="lang-switcher">
+    <button id="btn-no" class="lang-btn active" onclick="setLang('no')">NO</button>
+    <button id="btn-en" class="lang-btn" onclick="setLang('en')">EN</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- TAB: DIAGNOSE -->
+  <div id="screen-diagnose" class="screen active">
+    <div id="home-view">
+      <!-- Cooling -->
+      <div class="cat-header"><span class="cat-icon">❄️</span><span class="cat-title" data-no="Kjøleproblemer" data-en="Cooling Problems">Kjøleproblemer</span><span class="cat-count">7</span></div>
+      <div class="symptom-grid">
+        <button class="symptom-card" onclick="startDiag('warm_air')"><span class="s-icon">🌡️</span><div class="s-info"><div class="s-name" data-no="AC blåser varm luft" data-en="AC blows warm air">AC blåser varm luft</div><div class="s-desc" data-no="Viften fungerer men luften er ikke kald" data-en="Fan works but air is not cold">Viften fungerer men luften er ikke kald</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('no_cold')"><span class="s-icon">❌</span><div class="s-info"><div class="s-name" data-no="Ingen kald luft i det hele tatt" data-en="No cold air at all">Ingen kald luft i det hele tatt</div><div class="s-desc" data-no="Systemet produserer ingen kjøling" data-en="System produces zero cooling">Systemet produserer ingen kjøling</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('weak_cooling')"><span class="s-icon">📉</span><div class="s-info"><div class="s-name" data-no="Svak / utilstrekkelig kjøling" data-en="Weak / insufficient cooling">Svak / utilstrekkelig kjøling</div><div class="s-desc" data-no="Noe kald luft men ikke nok" data-en="Some cold air but not enough">Noe kald luft men ikke nok</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('highway_only')"><span class="s-icon">🛣️</span><div class="s-info"><div class="s-name" data-no="Kaldt bare ved motorveihastighet" data-en="Cold only at highway speed">Kaldt bare ved motorveihastighet</div><div class="s-desc" data-no="Fungerer ved høy hastighet, varm i kø" data-en="Works fast, warm in traffic">Fungerer ved høy hastighet, varm i kø</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('traffic_cut')"><span class="s-icon">🚗</span><div class="s-info"><div class="s-name" data-no="AC slutter å virke i kø / varme" data-en="AC cuts out in traffic / heat">AC slutter å virke i kø / varme</div><div class="s-desc" data-no="Slutter å kjøle i kø eller varme" data-en="Stops cooling when hot or still">Slutter å kjøle i kø eller varme</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('intermittent')"><span class="s-icon">🔄</span><div class="s-info"><div class="s-name" data-no="Kjøling fungerer av og til" data-en="Cooling works intermittently">Kjøling fungerer av og til</div><div class="s-desc" data-no="Stopper og starter tilfeldig" data-en="Randomly stops and starts">Stopper og starter tilfeldig</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('icing')"><span class="s-icon">🧊</span><div class="s-info"><div class="s-name" data-no="Is dannes på fordamper / rør" data-en="Ice forming on evaporator / pipes">Is dannes på fordamper / rør</div><div class="s-desc" data-no="Synlig rim, luftstrøm blokkeres" data-en="Visible frost, airflow blocks up">Synlig rim, luftstrøm blokkeres</div></div><span class="s-arrow">›</span></button>
+      </div>
+
+      <!-- Compressor -->
+      <div class="cat-header"><span class="cat-icon">⚙️</span><span class="cat-title" data-no="Kompressorproblemer" data-en="Compressor Problems">Kompressorproblemer</span><span class="cat-count">5</span></div>
+      <div class="symptom-grid">
+        <button class="symptom-card" onclick="startDiag('no_engage')"><span class="s-icon">🔇</span><div class="s-info"><div class="s-name" data-no="Kompressor kobler ikke inn" data-en="Compressor won't engage">Kompressor kobler ikke inn</div><div class="s-desc" data-no="Koblingen klikker ikke inn når AC slås på" data-en="Clutch doesn't click in">Koblingen klikker ikke inn</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('clutch_slip')"><span class="s-icon">🌀</span><div class="s-info"><div class="s-name" data-no="Kompressorkoblingen slipper" data-en="Compressor clutch slipping">Kompressorkoblingen slipper</div><div class="s-desc" data-no="Kobler inn men slipper under belastning" data-en="Engages but slips under load">Kobler inn men slipper under belastning</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('noisy_comp')"><span class="s-icon">🔊</span><div class="s-info"><div class="s-name" data-no="Høylytt / støyende kompressor" data-en="Loud / noisy compressor">Høylytt / støyende kompressor</div><div class="s-desc" data-no="Rasling, banking, sliping fra motor" data-en="Rattling, knocking, grinding">Rasling, banking, sliping fra motor</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('seized_comp')"><span class="s-icon">🔒</span><div class="s-info"><div class="s-name" data-no="Kompressor fastlåst" data-en="Compressor seized">Kompressor fastlåst</div><div class="s-desc" data-no="Reim piping, kompressor låst" data-en="Belt squealing, compressor locked">Reim piping, kompressor låst</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('rapid_cycle')"><span class="s-icon">⚡</span><div class="s-info"><div class="s-name" data-no="Kompressor sykler raskt av/på" data-en="Compressor cycling rapidly">Kompressor sykler raskt av/på</div><div class="s-desc" data-no="Klikker hvert par sekunder" data-en="Clicks every few seconds">Klikker hvert par sekunder</div></div><span class="s-arrow">›</span></button>
+      </div>
+
+      <!-- Leaks -->
+      <div class="cat-header"><span class="cat-icon">💧</span><span class="cat-title" data-no="Lekkasjer" data-en="Leaks">Lekkasjer</span><span class="cat-count">4</span></div>
+      <div class="symptom-grid">
+        <button class="symptom-card" onclick="startDiag('ref_leak')"><span class="s-icon">🔍</span><div class="s-info"><div class="s-name" data-no="Kjølemiddellekkasje" data-en="Refrigerant leak">Kjølemiddellekkasje</div><div class="s-desc" data-no="Systemet mister trykk over tid" data-en="System loses charge over time">Systemet mister trykk over tid</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('water_cabin')"><span class="s-icon">🌊</span><div class="s-info"><div class="s-name" data-no="Vann lekker inn i kupeen" data-en="Water leaking into cabin">Vann lekker inn i kupeen</div><div class="s-desc" data-no="Vått teppe, fuktig gulv" data-en="Wet carpet, wet footwell">Vått teppe, fuktig gulv</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('oil_stains')"><span class="s-icon">🛢️</span><div class="s-info"><div class="s-name" data-no="Oljespor på AC-komponenter" data-en="Oil stains on AC components">Oljespor på AC-komponenter</div><div class="s-desc" data-no="Oljeaktig rest rundt koblinger" data-en="Oily residue around fittings">Oljeaktig rest rundt koblinger</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('no_hold')"><span class="s-icon">📊</span><div class="s-info"><div class="s-name" data-no="Trykket holder ikke etter service" data-en="Charge not holding after service">Trykket holder ikke etter service</div><div class="s-desc" data-no="Fylt nylig men varm igjen" data-en="Refilled recently but warm again">Fylt nylig men varm igjen</div></div><span class="s-arrow">›</span></button>
+      </div>
+
+      <!-- Electrical -->
+      <div class="cat-header"><span class="cat-icon">⚡</span><span class="cat-title" data-no="Elektrisk &amp; Sensorer" data-en="Electrical &amp; Sensors">Elektrisk &amp; Sensorer</span><span class="cat-count">4</span></div>
+      <div class="symptom-grid">
+        <button class="symptom-card" onclick="startDiag('ac_no_on')"><span class="s-icon">🔘</span><div class="s-info"><div class="s-name" data-no="AC slår seg ikke på" data-en="AC won't turn on at all">AC slår seg ikke på</div><div class="s-desc" data-no="Knapp trykket, ingenting skjer" data-en="Button pressed, nothing happens">Knapp trykket, ingenting skjer</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('pressure_switch')"><span class="s-icon">🎛️</span><div class="s-info"><div class="s-name" data-no="Trykkvakt bryter ut" data-en="Pressure switch cutting out">Trykkvakt bryter ut</div><div class="s-desc" data-no="Systemet slår av umiddelbart" data-en="System kicks off immediately">Systemet slår av umiddelbart</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('condenser_fan')"><span class="s-icon">🌀</span><div class="s-info"><div class="s-name" data-no="Kondensatorviften fungerer ikke" data-en="Condenser fan not working">Kondensatorviften fungerer ikke</div><div class="s-desc" data-no="Vifte bak kjøler spinner ikke" data-en="Fan behind radiator not spinning">Vifte bak kjøler spinner ikke</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('thermistor')"><span class="s-icon">🌡️</span><div class="s-info"><div class="s-name" data-no="Temperaturføler / termistorfeil" data-en="Thermistor / sensor fault">Temperaturføler / termistorfeil</div><div class="s-desc" data-no="AC oppfører seg uregelmessig" data-en="AC behaves erratically">AC oppfører seg uregelmessig</div></div><span class="s-arrow">›</span></button>
+      </div>
+
+      <!-- Smells -->
+      <div class="cat-header"><span class="cat-icon">👃</span><span class="cat-title" data-no="Lukt &amp; Luftkvalitet" data-en="Smells &amp; Air Quality">Lukt &amp; Luftkvalitet</span><span class="cat-count">3</span></div>
+      <div class="symptom-grid">
+        <button class="symptom-card" onclick="startDiag('mould_smell')"><span class="s-icon">🍄</span><div class="s-info"><div class="s-name" data-no="Muggen / mugglukt fra ventiler" data-en="Musty / mould smell from vents">Muggen / mugglukt fra ventiler</div><div class="s-desc" data-no="Fuktig lukt når AC starter" data-en="Damp smell when AC starts">Fuktig lukt når AC starter</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('burn_smell')"><span class="s-icon">🔥</span><div class="s-info"><div class="s-name" data-no="Brennende lukt fra AC" data-en="Burning smell from AC">Brennende lukt fra AC</div><div class="s-desc" data-no="Elektrisk brenning, varm plastlukt" data-en="Electrical burning smell">Elektrisk brenning, varm plastlukt</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('chemical_smell')"><span class="s-icon">⚗️</span><div class="s-info"><div class="s-name" data-no="Kjemisk / søt lukt" data-en="Chemical / sweet smell">Kjemisk / søt lukt</div><div class="s-desc" data-no="Kan være kjølemiddel i kupeen" data-en="Could indicate refrigerant leak">Kan være kjølemiddel i kupeen</div></div><span class="s-arrow">›</span></button>
+      </div>
+
+      <!-- Heating -->
+      <div class="cat-header"><span class="cat-icon">🔥</span><span class="cat-title" data-no="Varmeproblemer" data-en="Heating Problems">Varmeproblemer</span><span class="cat-count">3</span></div>
+      <div class="symptom-grid">
+        <button class="symptom-card" onclick="startDiag('no_heat')"><span class="s-icon">🥶</span><div class="s-info"><div class="s-name" data-no="Ingen varme i kupeen" data-en="No heat in cabin">Ingen varme i kupeen</div><div class="s-desc" data-no="Varmeren blåser kaldt" data-en="Heater blows cold">Varmeren blåser kaldt</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('mixed_temp')"><span class="s-icon">🌡️</span><div class="s-info"><div class="s-name" data-no="Blandet / feil temperatur" data-en="Mixed / wrong temperature">Blandet / feil temperatur</div><div class="s-desc" data-no="Kan ikke kontrollere temperaturen" data-en="Can't get the right temp">Kan ikke kontrollere temperaturen</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('blend_door')"><span class="s-icon">🚪</span><div class="s-info"><div class="s-name" data-no="Blandeventil beveger seg ikke" data-en="Blend door not moving">Blandeventil beveger seg ikke</div><div class="s-desc" data-no="Klikkelyd bak dashbordet" data-en="Clicking noise behind dashboard">Klikkelyd bak dashbordet</div></div><span class="s-arrow">›</span></button>
+      </div>
+
+      <!-- Recharge -->
+      <div class="cat-header"><span class="cat-icon">🔧</span><span class="cat-title" data-no="Påfylling &amp; Service" data-en="Recharge &amp; Service">Påfylling &amp; Service</span><span class="cat-count">3</span></div>
+      <div class="symptom-grid">
+        <button class="symptom-card" onclick="startDiag('how_recharge')"><span class="s-icon">⛽</span><div class="s-info"><div class="s-name" data-no="Hvordan fylle på riktig" data-en="How to recharge correctly">Hvordan fylle på riktig</div><div class="s-desc" data-no="Trinn-for-trinn prosedyre" data-en="Step-by-step procedure">Trinn-for-trinn prosedyre</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('which_gas')"><span class="s-icon">🏷️</span><div class="s-info"><div class="s-name" data-no="Hvilket kjølemiddel bruker bilen?" data-en="Which refrigerant does this car use?">Hvilket kjølemiddel bruker bilen?</div><div class="s-desc" data-no="R134a vs R1234yf — hvordan identifisere" data-en="R134a vs R1234yf — how to identify">R134a vs R1234yf</div></div><span class="s-arrow">›</span></button>
+        <button class="symptom-card" onclick="startDiag('service_interval')"><span class="s-icon">📅</span><div class="s-info"><div class="s-name" data-no="Serviceintervaller &amp; byttetidspunkt" data-en="Service intervals &amp; when to replace">Serviceintervaller &amp; byttetidspunkt</div><div class="s-desc" data-no="Kupefilter, tørkefilter, gassbytte" data-en="Cabin filter, drier, regas interval">Kupefilter, tørkefilter, gassbytte</div></div><span class="s-arrow">›</span></button>
+      </div>
+    </div>
+
+    <!-- DIAGNOSTIC VIEW -->
+    <div id="diag-view" class="hidden">
+      <div class="nav-row">
+        <button class="back-btn" onclick="goBack()">← <span data-no="Tilbake" data-en="Back">Tilbake</span></button>
+        <div class="breadcrumb" id="breadcrumb"></div>
+      </div>
+      <div id="diag-content"></div>
+    </div>
+
+    <!-- SOLUTION VIEW -->
+    <div id="sol-view" class="hidden">
+      <div class="nav-row">
+        <button class="back-btn" onclick="goBack()">← <span data-no="Tilbake" data-en="Back">Tilbake</span></button>
+      </div>
+      <div id="sol-content"></div>
+      <button class="restart-btn" onclick="restart()" data-no="↩ Start ny diagnose" data-en="↩ Start new diagnosis">↩ Start ny diagnose</button>
+    </div>
+  </div>
+
+  <!-- TAB: VERKTØY -->
+  <div id="screen-tools" class="screen">
+
+    <div class="tool-card" id="tc-pressure">
+      <div class="tool-header" onclick="toggleTool('tc-pressure')">
+        <span class="tool-icon">🎯</span>
+        <div><div class="tool-title" data-no="Trykktolker" data-en="Pressure Analyzer">Trykktolker</div><div class="tool-sub" data-no="Skriv inn manometeravlesninger" data-en="Enter gauge readings">Skriv inn manometeravlesninger</div></div>
+        <span class="tool-chevron">›</span>
+      </div>
+      <div class="tool-body">
+        <div class="pressure-grid">
+          <div class="p-input"><label data-no="LAVSIDE (BAR)" data-en="LOW SIDE (BAR)">LAVSIDE (BAR)</label><input type="number" id="p-low" placeholder="1.5" step="0.1"><div class="p-unit">bar</div></div>
+          <div class="p-input"><label data-no="HØYSIDE (BAR)" data-en="HIGH SIDE (BAR)">HØYSIDE (BAR)</label><input type="number" id="p-high" placeholder="14" step="0.5"><div class="p-unit">bar</div></div>
+        </div>
+        <button class="p-analyze-btn" onclick="analyzePressure()" data-no="Analyser trykk" data-en="Analyze Pressures">Analyser trykk</button>
+        <div class="p-result" id="p-result"></div>
+      </div>
+    </div>
+
+    <div class="tool-card" id="tc-refrigerant">
+      <div class="tool-header" onclick="toggleTool('tc-refrigerant')">
+        <span class="tool-icon">⛽</span>
+        <div><div class="tool-title" data-no="Kjølemiddelidentifikator" data-en="Refrigerant Identifier">Kjølemiddelidentifikator</div><div class="tool-sub" data-no="R134a eller R1234yf?" data-en="R134a or R1234yf?">R134a eller R1234yf?</div></div>
+        <span class="tool-chevron">›</span>
+      </div>
+      <div class="tool-body">
+        <select class="rf-select" onchange="identifyRefrigerant(this.value)">
+          <option value="" data-no="Velg årsmodell..." data-en="Select year range...">Velg årsmodell...</option>
+          <option value="pre2011">Før 2011</option>
+          <option value="2011-2014">2011 – 2014</option>
+          <option value="2015-2016">2015 – 2016</option>
+          <option value="2017plus">2017 og nyere</option>
+        </select>
+        <div class="rf-result" id="rf-result"></div>
+      </div>
+    </div>
+
+    <div class="tool-card" id="tc-service">
+      <div class="tool-header" onclick="toggleTool('tc-service')">
+        <span class="tool-icon">📅</span>
+        <div><div class="tool-title" data-no="Servicekalkulator" data-en="Service Calculator">Servicekalkulator</div><div class="tool-sub" data-no="Når er neste AC-service?" data-en="When is next AC service due?">Når er neste AC-service?</div></div>
+        <span class="tool-chevron">›</span>
+      </div>
+      <div class="tool-body">
+        <div class="si-row">
+          <div class="si-input"><label data-no="SISTE SERVICE" data-en="LAST SERVICE DATE">SISTE SERVICE</label><input type="date" id="si-date"></div>
+          <button class="si-btn" onclick="calcService()" data-no="Beregn" data-en="Calculate">Beregn</button>
+        </div>
+        <div class="si-result" id="si-result"></div>
+      </div>
+    </div>
+
+    <div class="tool-card" id="tc-checklist">
+      <div class="tool-header" onclick="toggleTool('tc-checklist')">
+        <span class="tool-icon">✅</span>
+        <div><div class="tool-title" data-no="AC-serviceliste" data-en="AC Service Checklist">AC-serviceliste</div><div class="tool-sub" data-no="Standard servicepunktliste" data-en="Standard service checklist">Standard servicepunktliste</div></div>
+        <span class="tool-chevron">›</span>
+      </div>
+      <div class="tool-body">
+        <ul class="checklist" id="checklist">
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Hviletrykk kontrollert (begge sider ~5 bar)" data-en="Resting pressure checked (~5 bar both sides)">Hviletrykk kontrollert (begge sider ~5 bar)</span></li>
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Driftstrykk kontrollert (lavside 1,5-3 bar, høyside 12-18 bar)" data-en="Running pressure checked (low 1.5-3 bar, high 12-18 bar)">Driftstrykk kontrollert</span></li>
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Lekkasjesøk utført (UV/elektronisk)" data-en="Leak check performed (UV/electronic)">Lekkasjesøk utført</span></li>
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Tørkefilter byttet" data-en="Receiver-drier replaced">Tørkefilter byttet</span></li>
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Alle O-ringer byttet" data-en="All O-rings replaced">Alle O-ringer byttet</span></li>
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Vakuumert minimum 45 minutter" data-en="Vacuumed minimum 45 minutes">Vakuumert minimum 45 minutter</span></li>
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Vakuum holdt i 15 min før påfylling" data-en="Vacuum held 15 min before charging">Vakuum holdt 15 min</span></li>
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Fylt til korrekt vekt (sjekk etikett)" data-en="Charged to correct weight (per label)">Fylt til korrekt vekt</span></li>
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Kondensatorvifte kontrollert" data-en="Condenser fan checked">Kondensatorvifte kontrollert</span></li>
+          <li><input type="checkbox" onchange="checkItem(this)"><span data-no="Kupeluftfilter sjekket / byttet" data-en="Cabin air filter checked / replaced">Kupeluftfilter sjekket / byttet</span></li>
+        </ul>
+        <button class="cl-reset" onclick="resetChecklist()" data-no="Nullstill liste" data-en="Reset checklist">Nullstill liste</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: INFO -->
+  <div id="screen-info" class="screen">
+    <div class="info-section">
+      <h3 data-no="Normalt driftstrykk — R134a (25°C)" data-en="Normal Operating Pressure — R134a (25°C)">Normalt driftstrykk — R134a (25°C)</h3>
+      <table class="info-table">
+        <tr><th data-no="Side" data-en="Side">Side</th><th data-no="Normalt" data-en="Normal">Normalt</th><th data-no="Advarsel" data-en="Warning">Advarsel</th></tr>
+        <tr><td data-no="Lavside" data-en="Low Side">Lavside</td><td class="val-ok">1,5 – 3,0 bar</td><td class="val-warn">&lt;1,2 eller &gt;4,0</td></tr>
+        <tr><td data-no="Høyside" data-en="High Side">Høyside</td><td class="val-ok">12 – 18 bar</td><td class="val-warn">&lt;10 eller &gt;24</td></tr>
+        <tr><td data-no="Hviletrykk" data-en="Resting">Hviletrykk</td><td class="val-ok">~5 bar</td><td class="val-warn">&lt;2 = lite gass</td></tr>
+      </table>
+    </div>
+
+    <div class="info-section">
+      <h3 data-no="Serviceintervaller" data-en="Service Intervals">Serviceintervaller</h3>
+      <table class="info-table">
+        <tr><th data-no="Komponent" data-en="Component">Komponent</th><th data-no="Intervall" data-en="Interval">Intervall</th></tr>
+        <tr><td data-no="Kupeluftfilter" data-en="Cabin Air Filter">Kupeluftfilter</td><td>15 000 – 20 000 km / år</td></tr>
+        <tr><td data-no="Full AC-gassing" data-en="Full AC Regas">Full AC-gassing</td><td data-no="Hvert 2–3 år" data-en="Every 2–3 years">Hvert 2–3 år</td></tr>
+        <tr><td data-no="Tørkefilter" data-en="Receiver-Drier">Tørkefilter</td><td data-no="Hver gang systemet åpnes" data-en="Every time system is opened">Hver gang systemet åpnes</td></tr>
+        <tr><td data-no="O-ringer" data-en="O-Rings">O-ringer</td><td data-no="Hver gang kobling åpnes" data-en="Every time fitting is opened">Hver gang kobling åpnes</td></tr>
+      </table>
+    </div>
+
+    <div class="info-section">
+      <h3 data-no="Gullregler" data-en="Golden Rules">Gullregler</h3>
+      <div class="rule-card green"><strong data-no="Finn lekkasjen FØR påfylling" data-en="Find the leak BEFORE recharging">Finn lekkasjen FØR påfylling</strong><span data-no="Fyll aldri på uten å finne og reparere lekkasjen. Det vil tømme seg igjen." data-en="Never recharge without finding the leak first. It will empty again.">Fyll aldri på uten å finne og reparere lekkasjen. Det vil tømme seg igjen.</span></div>
+      <div class="rule-card red"><strong data-no="Bytt tørkefilter ved hvert åpent system" data-en="Replace receiver-drier every time system is opened">Bytt tørkefilter ved hvert åpent system</strong><span data-no="Tørkemiddelet mettes ved eksponering for luft. Fuktighet = syre = ødelagt kompressor." data-en="Desiccant saturates when exposed to air. Moisture = acid = destroyed compressor.">Tørkemiddelet mettes ved lufteksponering. Fuktighet = syre = ødelagt kompressor.</span></div>
+      <div class="rule-card"><strong data-no="Vakuumer minimum 45 minutter" data-en="Vacuum minimum 45 minutes">Vakuumer minimum 45 minutter</strong><span data-no="Kortere vakuumering = fuktighet igjen i systemet = kortsiktig reparasjon." data-en="Shorter vacuum = moisture remains = short-term repair.">Kortere vakuumering = fuktighet igjen = kortsiktig reparasjon.</span></div>
+      <div class="rule-card"><strong data-no="Bytt ALLE O-ringer som forstyrres" data-en="Replace ALL O-rings that are disturbed">Bytt ALLE O-ringer som forstyrres</strong><span data-no="Gjenbruk av O-ringer er vanligste årsak til lekkasjer etter service." data-en="Reusing O-rings is the most common cause of post-service leaks.">Gjenbruk av O-ringer er vanligste årsak til lekkasjer etter service.</span></div>
+    </div>
+
+    <div class="info-section">
+      <h3 data-no="Kjølemiddeloversikt" data-en="Refrigerant Overview">Kjølemiddeloversikt</h3>
+      <table class="info-table">
+        <tr><th>Type</th><th data-no="Årsmodell" data-en="Year">Årsmodell</th><th>GWP</th></tr>
+        <tr><td><strong>R134a</strong></td><td>–2016</td><td class="val-warn">1430</td></tr>
+        <tr><td><strong>R1234yf</strong></td><td>2017+</td><td class="val-ok">4</td></tr>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<!-- BOTTOM TAB NAV -->
+<nav class="tab-nav">
+  <button class="tab-btn active" id="tab-diagnose" onclick="showTab('diagnose')">
+    <span class="tab-icon">🔍</span>
+    <span data-no="Diagnose" data-en="Diagnose">Diagnose</span>
+  </button>
+  <button class="tab-btn" id="tab-tools" onclick="showTab('tools')">
+    <span class="tab-icon">🎯</span>
+    <span data-no="Verktøy" data-en="Tools">Verktøy</span>
+  </button>
+  <button class="tab-btn" id="tab-info" onclick="showTab('info')">
+    <span class="tab-icon">📋</span>
+    <span data-no="Info" data-en="Info">Info</span>
+  </button>
+</nav>
+
+<!-- SVG STORE -->
+<div id="svg-store" style="display:none;">
+  <div id="ill-gauge"><svg viewBox="0 0 360 188" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="188" fill="#0d1e3d" rx="12"/><text x="180" y="16" text-anchor="middle" fill="#4a7aaa" font-size="10" font-family="Arial">HVILETRYKK - MOTOR AV</text><circle cx="95" cy="95" r="60" fill="#0a1830" stroke="#2260c4" stroke-width="2.5"/><line x1="65.3" y1="124.7" x2="58.9" y2="131.1" stroke="#5a7a9a" stroke-width="1.5"/><text x="52.6" y="137.4" text-anchor="middle" fill="#7a9aaa" font-size="8.5" font-family="Arial">0</text><line x1="75.9" y1="57.6" x2="71.8" y2="49.6" stroke="#5a7a9a" stroke-width="1.5"/><text x="67.8" y="41.5" text-anchor="middle" fill="#7a9aaa" font-size="8.5" font-family="Arial">4</text><line x1="124.7" y1="124.7" x2="131.1" y2="131.1" stroke="#5a7a9a" stroke-width="1.5"/><text x="137.4" y="137.4" text-anchor="middle" fill="#7a9aaa" font-size="8.5" font-family="Arial">10</text><line x1="95" y1="95" x2="95.0" y2="49.0" stroke="#00e5a0" stroke-width="3.5" stroke-linecap="round"/><circle cx="95" cy="95" r="6" fill="#2260c4"/><text x="95" y="112" text-anchor="middle" fill="#2260c4" font-size="9" font-weight="bold" font-family="Arial">LAVSIDE</text><text x="95" y="125" text-anchor="middle" fill="#00e5a0" font-size="13" font-weight="bold" font-family="Arial">~5 BAR</text><circle cx="265" cy="95" r="60" fill="#0a1830" stroke="#d42b2b" stroke-width="2.5"/><line x1="235.3" y1="124.7" x2="228.9" y2="131.1" stroke="#5a7a9a" stroke-width="1.5"/><text x="222.6" y="137.4" text-anchor="middle" fill="#7a9aaa" font-size="8.5" font-family="Arial">0</text><line x1="265.0" y1="53.0" x2="265.0" y2="44.0" stroke="#5a7a9a" stroke-width="1.5"/><text x="265.0" y="35.0" text-anchor="middle" fill="#7a9aaa" font-size="8.5" font-family="Arial">20</text><line x1="294.7" y1="124.7" x2="301.1" y2="131.1" stroke="#5a7a9a" stroke-width="1.5"/><text x="307.4" y="137.4" text-anchor="middle" fill="#7a9aaa" font-size="8.5" font-family="Arial">40</text><line x1="265" y1="95" x2="219.9" y2="104.0" stroke="#00e5a0" stroke-width="3.5" stroke-linecap="round"/><circle cx="265" cy="95" r="6" fill="#d42b2b"/><text x="265" y="112" text-anchor="middle" fill="#d42b2b" font-size="9" font-weight="bold" font-family="Arial">HØYSIDE</text><text x="265" y="125" text-anchor="middle" fill="#00e5a0" font-size="13" font-weight="bold" font-family="Arial">~5 BAR</text></svg></div>
+  <div id="ill-gauge_running"><svg viewBox="0 0 360 188" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="188" fill="#0d1e3d" rx="12"/><text x="180" y="16" text-anchor="middle" fill="#4a7aaa" font-size="10" font-family="Arial">DRIFTSTRYKK - MOTOR PÅ + AC PÅ</text><circle cx="95" cy="95" r="60" fill="#0a1830" stroke="#2260c4" stroke-width="2.5"/><line x1="95" y1="95" x2="49.6" y2="87.8" stroke="#00e5a0" stroke-width="3.5" stroke-linecap="round"/><circle cx="95" cy="95" r="6" fill="#2260c4"/><text x="95" y="112" text-anchor="middle" fill="#2260c4" font-size="9" font-weight="bold" font-family="Arial">LAVSIDE</text><text x="95" y="125" text-anchor="middle" fill="#00e5a0" font-size="13" font-weight="bold" font-family="Arial">1.5-3 BAR</text><circle cx="265" cy="95" r="60" fill="#0a1830" stroke="#d42b2b" stroke-width="2.5"/><line x1="265" y1="95" x2="235.1" y2="60.0" stroke="#00e5a0" stroke-width="3.5" stroke-linecap="round"/><circle cx="265" cy="95" r="6" fill="#d42b2b"/><text x="265" y="112" text-anchor="middle" fill="#d42b2b" font-size="9" font-weight="bold" font-family="Arial">HØYSIDE</text><text x="265" y="125" text-anchor="middle" fill="#00e5a0" font-size="13" font-weight="bold" font-family="Arial">14-15 BAR</text></svg></div>
+  <div id="ill-compressor"><svg viewBox="0 0 360 160" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="160" fill="#0d1e3d" rx="12"/><text x="180" y="16" text-anchor="middle" fill="#ff6b6b" font-size="10" font-family="Arial">KOMPRESSOR KOBLER IKKE INN</text><rect x="110" y="35" width="140" height="90" rx="14" fill="#0f2040" stroke="#2260c4" stroke-width="2"/><circle cx="180" cy="80" r="35" fill="#0a1830" stroke="#ff4444" stroke-width="2.5"/><line x1="163" y1="63" x2="197" y2="97" stroke="#ff3333" stroke-width="4" stroke-linecap="round"/><line x1="197" y1="63" x2="163" y2="97" stroke="#ff3333" stroke-width="4" stroke-linecap="round"/><circle cx="180" cy="80" r="7" fill="#1a3a70"/><text x="180" y="143" text-anchor="middle" fill="#ff4444" font-size="12" font-weight="bold" font-family="Arial">90% = DEFEKT KOMPRESSOR</text></svg></div>
+  <div id="ill-leak"><svg viewBox="0 0 360 160" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="160" fill="#0d1e3d" rx="12"/><text x="180" y="15" text-anchor="middle" fill="#ccff00" font-size="10" font-weight="bold" font-family="Arial">LEKKASJESØK MED UV-LAMPE</text><rect x="20" y="60" width="90" height="28" rx="14" fill="#4a1a8a"/><ellipse cx="20" cy="74" rx="14" ry="14" fill="#7a40cc"/><ellipse cx="250" cy="92" rx="20" ry="11" fill="rgba(200,255,0,0.55)"/><ellipse cx="250" cy="92" rx="12" ry="7" fill="rgba(220,255,50,0.9)"/><text x="250" y="115" text-anchor="middle" fill="#ccff00" font-size="10" font-weight="bold" font-family="Arial">LEKKASJE FUNNET!</text></svg></div>
+  <div id="ill-condenser_fan"><svg viewBox="0 0 360 160" xmlns="http://www.w3.org/2000/svg"><rect width="360" height="160" fill="#0d1e3d" rx="12"/><text x="180" y="15" text-anchor="middle" fill="#ff6b6b" font-size="10" font-family="Arial">KONDENSATORVIFTE DEFEKT</text><rect x="25" y="28" width="110" height="104" rx="6" fill="#0f2040" stroke="#2260c4" stroke-width="1.5"/><text x="80" y="84" text-anchor="middle" fill="#3a5a8a" font-size="9" font-family="Arial">KONDENSATOR</text><circle cx="270" cy="80" r="55" fill="#0f2040" stroke="#666" stroke-width="1.5"/><line x1="248" y1="58" x2="292" y2="102" stroke="#ff3333" stroke-width="4.5" stroke-linecap="round"/><line x1="292" y1="58" x2="248" y2="102" stroke="#ff3333" stroke-width="4.5" stroke-linecap="round"/><circle cx="270" cy="80" r="11" fill="#0d1e3d" stroke="#666" stroke-width="2"/><text x="270" y="148" text-anchor="middle" fill="#ff4444" font-size="12" font-weight="bold" font-family="Arial">VIFTE GÅR IKKE!</text></svg></div>
+</div>
+
+<script src="diags.js"></script>
+<script>
+// ── STATE ──
+let lang = 'no';
+let diagKey = '';
+let stepPath = [];
+let currentStepIdx = 0;
+
+const ILLUSTRATIONS = {};
+document.addEventListener('DOMContentLoaded', () => {
+  ['gauge','gauge_running','compressor','leak','condenser_fan'].forEach(k => {
+    const el = document.getElementById('ill-' + k);
+    if (el) ILLUSTRATIONS[k] = el.innerHTML;
+  });
+  ILLUSTRATIONS.gauge_low = ILLUSTRATIONS.gauge;
+  ILLUSTRATIONS.gauge_empty = ILLUSTRATIONS.gauge;
+  ILLUSTRATIONS.refill = ILLUSTRATIONS.gauge_running;
+
+  // Restore persisted state
+  if (sessionStorage.getItem('ac_auth') === '1') window._acAuth = true;
+  const savedLang = localStorage.getItem('ac_lang') || 'no';
+  setLang(savedLang);
+});
+
+// ── LANGUAGE ──
+function setLang(l) {
+  lang = l;
+  localStorage.setItem('ac_lang', l);
+  document.getElementById('btn-no').classList.toggle('active', l === 'no');
+  document.getElementById('btn-en').classList.toggle('active', l === 'en');
+  document.querySelectorAll('[data-no]').forEach(el => {
+    if (el.tagName === 'INPUT' || el.tagName === 'SELECT') return;
+    el.textContent = el.getAttribute('data-' + l) || el.getAttribute('data-no');
+  });
+  if (diagKey && !document.getElementById('diag-view').classList.contains('hidden')) {
+    renderStep(currentStepIdx);
+  }
+}
+
+// ── TABS ──
+function showTab(tab) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + tab).classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+}
+
+// ── TOOL ACCORDIONS ──
+function toggleTool(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+
+// ── GATE ──
+function showGate() {
+  showLogin();
+  document.getElementById('sub-gate').classList.add('show');
+}
+function closeGate() {
+  document.getElementById('sub-gate').classList.remove('show');
+}
+function showLogin() {
+  document.getElementById('gate-login-view').classList.remove('hidden');
+  document.getElementById('gate-signup-view').classList.remove('show');
+}
+function showSignup() {
+  document.getElementById('gate-login-view').classList.add('hidden');
+  document.getElementById('gate-signup-view').classList.add('show');
+}
+function selectPlan(el, plan) {
+  document.querySelectorAll('.plan-opt').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function contactForAccess() {
+  window.open('mailto:post@autoclima.no?subject=Abonnement AutoClima Pro', '_blank');
+  closeGate();
+}
+function attemptLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  const err = document.getElementById('login-error');
+  // Demo credentials — replace with real auth later
+  if (email === 'demo@autoclima.no' && pass === 'autoclima2025') {
+    window._acAuth = true;
+    sessionStorage.setItem('ac_auth', '1');
+    closeGate();
+    // Re-render solution if on sol view
+    const solView = document.getElementById('sol-view');
+    if (!solView.classList.contains('hidden') && window._lastSol) renderSolution(window._lastSol);
+  } else {
+    err.classList.add('show');
+  }
+}
+
+// ── DIAGNOSTICS ──
+function startDiag(key) {
+  diagKey = key;
+  stepPath = [];
+  const d = DIAGS[key];
+  if (!d) return;
+  if (d.directSolution) {
+    document.getElementById('home-view').classList.add('hidden');
+    document.getElementById('diag-view').classList.add('hidden');
+    document.getElementById('sol-view').classList.remove('hidden');
+    const sol = d.directSolution[lang] || d.directSolution.no;
+    renderSolution(sol);
+    return;
+  }
+  document.getElementById('home-view').classList.add('hidden');
+  document.getElementById('diag-view').classList.remove('hidden');
+  document.getElementById('sol-view').classList.add('hidden');
+  renderStep(0);
+}
+
+function renderStep(stepIndex) {
+  currentStepIdx = stepIndex;
+  const d = DIAGS[diagKey];
+  if (!d || !d.steps) return;
+  const step = d.steps[stepIndex];
+  if (!step) return;
+  const name = (d[lang] || d.no).name;
+  document.getElementById('breadcrumb').textContent = name;
+  const L = step['txt_' + lang] || step.txt_no;
+  const qText = (L.q || '').toLowerCase();
+  let ill = '';
+  if (qText.includes('hviletrykk') || qText.includes('resting') || qText.includes('5 bar')) ill = ILLUSTRATIONS.gauge;
+  else if (qText.includes('14-15') || qText.includes('14–15') || qText.includes('driftstrykk') || qText.includes('running')) ill = ILLUSTRATIONS.gauge_running;
+  else if (qText.includes('kompressor') || qText.includes('compressor')) ill = ILLUSTRATIONS.compressor;
+  else if (qText.includes('lekkasje') || qText.includes('leak') || qText.includes('uv')) ill = ILLUSTRATIONS.leak;
+  else if (qText.includes('vifte') || qText.includes('fan')) ill = ILLUSTRATIONS.condenser_fan;
+  let html = `<div class="step-card">`;
+  if (ill) html += `<div class="step-illustration">${ill}</div>`;
+  html += `<div class="step-num">${lang==='no'?'DIAGNOSTISK SPØRSMÅL':'DIAGNOSTIC QUESTION'}</div>
+  <div class="step-title">${L.q}</div>
+  <div class="step-body">${L.body}</div>`;
+  if (L.tip) html += `<div class="tip-box"><strong>${lang==='no'?'PRO TIPS':'PRO TIP'}</strong>${L.tip}</div>`;
+  if (L.warn) html += `<div class="warn-box"><strong>${lang==='no'?'⚠️ ADVARSEL':'⚠️ WARNING'}</strong>${L.warn}</div>`;
+  html += `<div class="answer-row">
+    <button class="ans-btn yes" onclick="answerStep(${stepIndex},true)">${lang==='no'?'✓ Ja':'✓ Yes'}</button>
+    <button class="ans-btn no" onclick="answerStep(${stepIndex},false)">${lang==='no'?'✗ Nei':'✗ No'}</button>
+  </div></div>`;
+  document.getElementById('diag-content').innerHTML = html;
+}
+
+function answerStep(stepIndex, answer) {
+  const d = DIAGS[diagKey];
+  const step = d.steps[stepIndex];
+  const next = answer ? step.ansYes : step.ansNo;
+  if (!next) return;
+  stepPath.push(stepIndex);
+  if (next.startsWith('sol_')) {
+    const sol = d.solutions[next];
+    if (!sol) return;
+    const s = sol[lang] || sol.no;
+    document.getElementById('diag-view').classList.add('hidden');
+    document.getElementById('sol-view').classList.remove('hidden');
+    renderSolution(s);
+  } else {
+    const nextStep = d.steps.find(s => s.id === next);
+    if (!nextStep) return;
+    const nextIndex = d.steps.indexOf(nextStep);
+    renderStep(nextIndex);
+  }
+}
+
+function showSolution(solKey) {
+  const d = DIAGS[diagKey];
+  if (!d || !d.solutions || !d.solutions[solKey]) return;
+  const s = (d.solutions[solKey])[lang] || (d.solutions[solKey]).no;
+  document.getElementById('diag-view').classList.add('hidden');
+  document.getElementById('sol-view').classList.remove('hidden');
+  renderSolution(s);
+}
+
+function renderSolution(s) {
+  window._lastSol = s;
+  if (!window._acAuth) {
+    document.getElementById('sol-content').innerHTML = `
+      <div class="solution-banner">
+        <div class="sol-label">${lang==='no'?'✓ DIAGNOSE FUNNET':'✓ DIAGNOSIS FOUND'}</div>
+        <h2>${s.title}</h2>
+        <p style="filter:blur(4px);user-select:none;pointer-events:none;opacity:0.5;">${s.body.substring(0,180)}...</p>
+      </div>
+      <div style="background:linear-gradient(135deg,#1a4fa0,#2260c4);border-radius:14px;padding:24px 20px;text-align:center;margin:16px 0;">
+        <div style="font-size:1.8rem;margin-bottom:10px;">🔒</div>
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:1.2rem;color:#fff;margin-bottom:8px;">${lang==='no'?'Abonnement kreves for full løsning':'Subscription required'}</div>
+        <div style="font-size:0.82rem;color:rgba(255,255,255,0.75);margin-bottom:16px;line-height:1.5;">${lang==='no'?'Fra €29/mnd per verksted.':'From €29/month per workshop.'}</div>
+        <button onclick="showGate()" style="background:#fff;color:#1a4fa0;border:none;border-radius:10px;padding:13px 28px;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:1rem;cursor:pointer;">${lang==='no'?'Få tilgang nå →':'Get access now →'}</button>
+      </div>`;
+    return;
+  }
+  let html = `<div class="solution-banner"><div class="sol-label">${lang==='no'?'✓ DIAGNOSE FUNNET':'✓ DIAGNOSIS FOUND'}</div><h2>${s.title}</h2><p>${s.body}</p></div>`;
+  if (s.parts && s.parts.length) {
+    html += `<div class="parts-title">${lang==='no'?'ANBEFALTE DELER':'RECOMMENDED PARTS'}</div>`;
+    s.parts.forEach(p => {
+      html += `<div class="part-card"><span class="part-icon">${p.icon}</span><div class="part-info"><div class="part-name">${p.name}</div><div class="part-sub">${p.sub}</div></div></div>`;
+    });
+  }
+  html += `<a href="https://shop.autoclima.no" target="_blank" class="buy-btn">${lang==='no'?'🛒 Bestill deler fra AutoClima':'🛒 Order Parts from AutoClima'}</a>
+  <div class="buy-sub">shop.autoclima.no</div>`;
+  document.getElementById('sol-content').innerHTML = html;
+}
+
+function goBack() {
+  const hv = document.getElementById('home-view');
+  const dv = document.getElementById('diag-view');
+  const sv = document.getElementById('sol-view');
+  if (!sv.classList.contains('hidden')) {
+    sv.classList.add('hidden');
+    if (stepPath.length > 0) {
+      const prev = stepPath.pop();
+      dv.classList.remove('hidden');
+      renderStep(prev);
+    } else hv.classList.remove('hidden');
+  } else if (!dv.classList.contains('hidden')) {
+    if (stepPath.length > 0) {
+      const prev = stepPath.pop();
+      renderStep(prev);
+    } else {
+      dv.classList.add('hidden');
+      hv.classList.remove('hidden');
+    }
+  }
+}
+
+function restart() {
+  document.getElementById('sol-view').classList.add('hidden');
+  document.getElementById('diag-view').classList.add('hidden');
+  document.getElementById('home-view').classList.remove('hidden');
+  stepPath = []; currentStepIdx = 0; diagKey = '';
+}
+
+// ── PRESSURE TOOL ──
+function analyzePressure() {
+  const low = parseFloat(document.getElementById('p-low').value);
+  const high = parseFloat(document.getElementById('p-high').value);
+  const res = document.getElementById('p-result');
+  const isNo = lang === 'no';
+  if (isNaN(low) || isNaN(high)) {
+    res.innerHTML = `<div class="warn-box"><strong>${isNo?'FEIL':'ERROR'}</strong>${isNo?'Skriv inn begge verdier.':'Enter both values.'}</div>`;
+    res.classList.add('show'); return;
+  }
+  let diag='', body='';
+  if (low < 0.5 && high < 3) { diag=isNo?'Systemet er tomt':'System is empty'; body=isNo?'Ingen kjølemiddel. Finn lekkasjen — fyll aldri på uten å finne den.':'No refrigerant. Find the leak — never recharge without finding it.'; }
+  else if (low < 1.5 && high < 10) { diag=isNo?'Lavt kjølemiddelnivå':'Low refrigerant charge'; body=isNo?'Systemet er underfylt. Det er en lekkasje. Finn den, reparer, bytt tørkefilter og O-ringer, vakuumer, fyll på.':'System undercharged. There is a leak. Find it, repair, replace drier and O-rings, vacuum, recharge.'; }
+  else if (low>=1.5 && low<=3.5 && high>=12 && high<=18) { diag=isNo?'✓ Normalt trykk — System OK':'✓ Normal pressure — System OK'; body=isNo?'Begge trykk er innenfor normalverdier. AC-systemet er korrekt fylt. Sjekk kondensatorvifte, kupefilter og blandeventil hvis det fortsatt er problemer.':'Both pressures are normal. AC system is correctly charged. Check condenser fan, cabin filter and blend door if issues persist.'; }
+  else if (low>4 && high>22) { diag=isNo?'Høyt trykk — Overfylling / Kondensatorproblem':'High pressure — Overcharge / Condenser issue'; body=isNo?'Begge trykk høye. Sjekk: (1) kondensatorvifte, (2) kondensatorrenlighet, (3) luft i systemet (ble det vakuumert riktig?).':'Both pressures high. Check: (1) condenser fan, (2) condenser cleanliness, (3) air in system (was it properly vacuumed?).'; }
+  else if (low>3.5 && high<14) { diag=isNo?'Lav høyside — Kompressorpumpesvikt':'Low high-side — Compressor pumping failure'; body=isNo?'Høyside for lav. Kompressoren pumper ikke effektivt. Sjekk om trykkene utjevnes raskt ved innkobling — bekrefter intern ventilfeil.':'High side too low. Compressor not pumping efficiently. Check if pressures equalize quickly on engagement — confirms internal valve failure.'; }
+  else if (low<1.5 && high>18) { diag=isNo?'Blokkering — Ekspansjonsventilsvikt':'Restriction — Expansion valve failure'; body=isNo?'Lav lavside og høy høyside = blokkering. Vanligste: ekspansjonsventil fast i lukket posisjon.':'Low low-side and high high-side = restriction. Most common: expansion valve stuck closed.'; }
+  else { diag=isNo?'Avvikende avlesning':'Abnormal reading'; body=isNo?'Utenfor alle normale mønstre. Sjekk at motor er varm, AC har gått i 5+ minutter, og kobling er riktig.':'Outside all normal patterns. Verify engine is warm, AC running 5+ minutes, connections correct.'; }
+  res.innerHTML = `<div class="p-diagnosis"><div class="p-diag-label">${isNo?'DIAGNOSE':'DIAGNOSIS'}</div><div class="p-diag-title">${diag}</div><div class="p-diag-body">${body}</div></div>`;
+  res.classList.add('show');
+}
+
+// ── REFRIGERANT TOOL ──
+function identifyRefrigerant(year) {
+  const res = document.getElementById('rf-result');
+  const isNo = lang==='no';
+  if (!year) { res.classList.remove('show'); return; }
+  const data = {
+    pre2011: { type:'R134a', info: isNo ? 'Alle biler produsert før 2011 bruker R134a.\n\nVanlige norske modeller:\n• Toyota, VW, Volvo, Audi, BMW → R134a\n\nStandardkoblinger. Tilgjengelig overalt.' : 'All vehicles before 2011 use R134a.\nStandard fittings. Widely available.' },
+    '2011-2014': { type: isNo?'R134a (de fleste) — sjekk etiketten':'R134a (most) — check label', info: isNo ? 'De fleste bruker R134a, men overgangen startet.\n\n• VW Golf Mk7 (2012+) → R1234yf\n• Audi A3 8V (2012+) → R1234yf\n• Mercedes C/E (2013+) → R1234yf\n• Toyota/Volvo/BMW → fortsatt R134a\n\n⚠️ Bekreft ALLTID på etiketten under panseret.' : 'Most use R134a but transition started.\nVW Golf Mk7, Audi A3 8V, Mercedes C/E from 2013 → R1234yf.\nAlways check underhood label.' },
+    '2015-2016': { type: isNo?'⚠️ Overgangsperiode — SJEKK ETIKETTEN':'⚠️ Transition — CHECK THE LABEL', info: isNo ? 'Kritisk periode — mange modeller byttet.\n\n• VW/Audi/Skoda/SEAT → sannsynligvis R1234yf\n• Volvo XC90 (2015+) → R1234yf\n• Toyota RAV4 (2015+) → R1234yf\n• BMW 1/3/5-serie → variert\n\n⚠️ Feil kjølemiddel kan skade utstyr og er ulovlig.' : 'Critical period. VW/Audi/Skoda likely R1234yf.\nVolvo XC90 2015+, Toyota RAV4 2015+ → R1234yf.\nWrong refrigerant damages equipment.' },
+    '2017plus': { type:'R1234yf', info: isNo ? 'Fra 2017 er R1234yf obligatorisk på alle nye europeiske biler.\n\n• Krever eget R1234yf-serviceutstyr\n• Ca. 5-10x dyrere enn R134a\n• GWP 4 vs 1430 for R134a\n• Mengde oppgitt på etikett i gram — følg nøyaktig' : 'From 2017 R1234yf mandatory on all new EU cars.\nRequires dedicated R1234yf equipment.\n~5-10x more expensive than R134a.\nAmount specified on underhood label in grams.' }
+  };
+  const d = data[year];
+  res.innerHTML = `<div class="rf-type">${d.type}</div><div class="rf-info">${d.info}</div>`;
+  res.classList.add('show');
+}
+
+// ── CHECKLIST ──
+function checkItem(cb) {
+  cb.closest('li').classList.toggle('checked', cb.checked);
+}
+function resetChecklist() {
+  document.querySelectorAll('#checklist input').forEach(cb => { cb.checked=false; cb.closest('li').classList.remove('checked'); });
+}
+
+// ── SERVICE INTERVAL ──
+function calcService() {
+  const dateVal = document.getElementById('si-date').value;
+  const res = document.getElementById('si-result');
+  if (!dateVal) { res.classList.remove('show'); return; }
+  const months = (Date.now() - new Date(dateVal)) / (1000*60*60*24*30.4);
+  const isNo = lang==='no';
+  let cls, msg;
+  if (months < 18) { cls='ok'; msg=isNo?`✓ Ikke forfalt. ${Math.round(months)} mnd siden siste service.`:`✓ Not due. ${Math.round(months)} months since last service.`; }
+  else if (months < 30) { cls='due'; msg=isNo?`⚠️ Nærmer seg. ${Math.round(months)} mnd siden siste service.`:`⚠️ Coming due. ${Math.round(months)} months since last service.`; }
+  else { cls='overdue'; msg=isNo?`❌ Forfalt! ${Math.round(months)} mnd siden siste service. Bør serviceres umiddelbart.`:`❌ Overdue! ${Math.round(months)} months. Service immediately.`; }
+  res.className=`si-result ${cls} show`; res.textContent=msg;
+}
+
+// ── PWA INSTALL ──
+let deferredPrompt = null;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+const bannerDismissed = () => {
+  const ts = localStorage.getItem('ac_banner_dismissed');
+  return ts && (Date.now() - parseInt(ts)) < 7 * 24 * 60 * 60 * 1000;
+};
+
+if (!isStandalone && !bannerDismissed()) {
+  if (isIOS) {
+    setTimeout(() => document.getElementById('install-banner').classList.remove('hidden'), 2500);
+  } else {
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault(); deferredPrompt = e;
+      document.getElementById('install-banner').classList.remove('hidden');
+    });
+  }
+}
+document.getElementById('install-close').onclick = function() {
+  document.getElementById('install-banner').classList.add('hidden');
+  localStorage.setItem('ac_banner_dismissed', Date.now());
+};
+function triggerInstall() {
+  if (isIOS) document.getElementById('ios-modal').classList.remove('hidden');
+  else if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(() => { deferredPrompt=null; document.getElementById('install-banner').classList.add('hidden'); }); }
+}
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.add('hidden');
+  localStorage.setItem('ac_banner_dismissed', Date.now());
+});
+
+// ── SERVICE WORKER ──
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
